@@ -1,0 +1,80 @@
+# ============================================================
+# TagSense — docker-compose.yml
+# ============================================================
+# Usage:
+#   docker compose up -d --build
+#   docker compose logs -f
+#   docker compose down
+# ============================================================
+
+version: "3.9"
+
+services:
+
+  tagsense:
+    image: tagsense:v1.0.0
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tagsense
+
+    # ── Port ─────────────────────────────────────────────────
+    ports:
+      - "5000:5000"
+
+    # ── Environment ──────────────────────────────────────────
+    # All secrets come from .env — never hardcoded here.
+    env_file:
+      - .env
+
+    # ── Volumes ──────────────────────────────────────────────
+    # db/                → SQLite database survives container restarts
+    # policies/generated → generated YAML policy files
+    # custodian-output/  → cloud custodian JSON output per run
+    #
+    # Using named volumes instead of bind-mounts so Docker
+    # manages permissions automatically and the container
+    # works on any host path.
+    volumes:
+      - tagsense_db:/app/db
+      - tagsense_policies:/app/policies/generated
+      - tagsense_output:/app/custodian-output
+
+    # ── Network ──────────────────────────────────────────────
+    # host networking is required so the container can reach
+    # the EC2 Instance Metadata Service (169.254.169.254)
+    # which is how boto3 picks up the IAM role credentials.
+    #
+    # Remove this line if you are passing explicit AWS keys
+    # via .env instead of relying on the EC2 instance role.
+    network_mode: host
+
+    # ── Restart policy ───────────────────────────────────────
+    restart: unless-stopped
+
+    # ── Resource limits ───────────────────────────────────────
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+
+    # ── Healthcheck ──────────────────────────────────────────
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:5000/tagsense/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+# ── Named volumes ─────────────────────────────────────────────
+volumes:
+  tagsense_db:
+    driver: local
+  tagsense_policies:
+    driver: local
+  tagsense_output:
+    driver: local

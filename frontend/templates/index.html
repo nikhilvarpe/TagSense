@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TagSense — AWS Compliance · π by 3</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<!-- ════ SIDEBAR ════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sb-brand">
+    <img src="{{ url_for('static', filename='images/Pibythree_Logo.png') }}" alt="PiByThree" class="sb-logo-img">
+    <div class="sb-name">TagSense</div>
+  </div>
+
+  <nav class="sb-nav">
+    <div class="sb-section-label">Navigation</div>
+    <a class="sb-link active" data-section="dashboard" href="#">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+        <rect x="1" y="1" width="6" height="6" rx="1.5" fill="currentColor"/>
+        <rect x="9" y="1" width="6" height="6" rx="1.5" fill="currentColor"/>
+        <rect x="1" y="9" width="6" height="6" rx="1.5" fill="currentColor"/>
+        <rect x="9" y="9" width="6" height="6" rx="1.5" fill="currentColor"/>
+      </svg>
+      Dashboard
+    </a>
+    <a class="sb-link" data-section="policies" href="#">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+        <path d="M3 1h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" stroke="currentColor" stroke-width="1.5" fill="none"/>
+        <path d="M5 5h6M5 8h6M5 11h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      Run Policies
+    </a>
+    <a class="sb-link" data-section="audit" href="#">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+        <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M8 5v3.5l2 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      Audit Trail
+    </a>
+    <div class="sb-section-label" style="margin-top:18px">Settings</div>
+    <a class="sb-link" data-section="accounts" href="#">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+        <path d="M2 13c0-2.2 2.7-4 6-4s6 1.8 6 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="8" cy="5" r="3" stroke="currentColor" stroke-width="1.5" fill="none"/>
+      </svg>
+      Accounts
+    </a>
+    <a class="sb-link" data-section="tags" href="#">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+        <path d="M1 8.5l6.5-6.5h6v6L7 14.5 1 8.5z" stroke="currentColor" stroke-width="1.5" fill="none"/>
+        <circle cx="10.5" cy="5.5" r="1.2" fill="currentColor"/>
+      </svg>
+      Tag Policy
+    </a>
+    <a class="sb-link" data-section="notifications" href="#">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+        <path d="M3 10V7a5 5 0 1 1 10 0v3l1.5 2H1.5L3 10z" stroke="currentColor" stroke-width="1.5" fill="none"/>
+        <path d="M6.5 14a1.5 1.5 0 0 0 3 0" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+      Notifications
+    </a>
+  </nav>
+
+  <div class="sb-footer">
+    <div class="sb-pill highlight">AWS · Multi-Account</div>
+    <div class="sb-pill">Policy-as-Code · YAML</div>
+    <div class="sb-pill">Azure &amp; GCP — Coming Soon</div>
+  </div>
+</aside>
+
+<!-- ════ MAIN ════ -->
+<div class="main-wrap">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="sidebar-toggle" onclick="toggleSidebar()">☰</button>
+      <div class="topbar-title" id="page-title">Dashboard</div>
+    </div>
+    <div class="topbar-center">
+      <div class="sel-group">
+        <label class="sel-label">Account</label>
+        <select id="global-account-select" onchange="onAccountChange()">
+          <option value="">— Select Account —</option>
+          {% for acc in accounts %}
+          <option value="{{ acc.account_id }}">{{ acc.name }} ({{ acc.account_id }})</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="topbar-pi">
+      <img src="{{ url_for('static', filename='images/Pibythree_Logo.png') }}" alt="PiByThree" class="topbar-pi-img">
+    </div>
+  </header>
+
+  <!-- ══ DASHBOARD ══ -->
+  <section class="page-section active" id="section-dashboard">
+    <div class="section-header">
+      <h2>Overview</h2>
+      <p>Compliance summary across all accounts and policy runs.</p>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card stat-blue">
+        <div class="stat-top"><div class="stat-label">Total Audit Events</div><div class="stat-icon">📊</div></div>
+        <div class="stat-num" id="stat-total">{{ stats.total_events }}</div>
+        <div class="stat-sub">resources processed lifetime</div>
+      </div>
+      <div class="stat-card stat-red">
+        <div class="stat-top"><div class="stat-label">Detected Non-Compliant</div><div class="stat-icon">🔍</div></div>
+        <div class="stat-num" id="stat-detected">{{ stats.detected }}</div>
+        <div class="stat-sub">resources found missing tags</div>
+      </div>
+      <div class="stat-card stat-amber">
+        <div class="stat-top"><div class="stat-label">Auto-Tagged</div><div class="stat-icon">🏷️</div></div>
+        <div class="stat-num" id="stat-autotagged">{{ stats.auto_tagged }}</div>
+        <div class="stat-sub">resources auto-remediated</div>
+      </div>
+      <div class="stat-card stat-green">
+        <div class="stat-top"><div class="stat-label">Policy Runs</div><div class="stat-icon">✅</div></div>
+        <div class="stat-num" id="stat-runs">{{ stats.total_runs }}</div>
+        <div class="stat-sub" id="stat-runs-sub">{{ stats.successful_runs }} successful · {{ stats.error_runs }} errors</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:24px">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Recent Policy Runs</div>
+          <div class="card-subtitle">Last 20 executions across all accounts</div>
+        </div>
+        <button class="btn btn-sm btn-ghost" onclick="loadRecentRuns()">↻ Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Run ID</th><th>Account</th><th>Policy</th>
+              <th>Resources</th><th>Status</th><th>Started At (IST)</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="runs-tbody">
+            {% for run in runs %}
+            <tr>
+              <td class="mono">#{{ run.id }}</td>
+              <td><strong>{{ run.account_name }}</strong><div class="sub-text">{{ run.account_id }}</div></td>
+              <td><span class="policy-badge policy-{{ run.policy_type }}">{{ run.policy_type }}</span></td>
+              <td class="mono {% if run.resources_found > 0 %}text-red{% else %}text-green{% endif %}">{{ run.resources_found }}</td>
+              <td><span class="status-badge status-{{ run.status }}">{{ run.status }}</span></td>
+              <td class="mono small-text">{{ run.started_at }}</td>
+              <td><button class="btn btn-xs btn-ghost" onclick="viewRunAudit('{{ run.id }}')">View Audit</button></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty-state">No policy runs yet. Go to Run Policies to start.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ RUN POLICIES ══ -->
+  <section class="page-section" id="section-policies">
+    <div class="section-header">
+      <h2>Run Policies</h2>
+      <p>Execute Cloud Custodian policies against the selected AWS account.</p>
+    </div>
+
+    <div class="notice notice-warn" id="policies-acct-notice">
+      <span>⚠️</span>
+      <span>Select an AWS account from the top bar dropdown first.</span>
+    </div>
+
+    <div id="policies-grid" style="display:none">
+      <div class="policies-row">
+
+        <!-- 01 Detect -->
+        <div class="policy-card">
+          <div class="pc-header pc-detect">
+            <div class="pc-num">01</div>
+            <span class="pc-badge">DETECT</span>
+          </div>
+          <div class="pc-body">
+            <div class="pc-title">Find Missing Tags</div>
+            <div class="pc-desc">
+              Scans all AWS resource types and lists every resource missing
+              one or more required tags. Alert email sent automatically on findings.
+            </div>
+            <div class="pc-tag-row" id="detect-tag-preview"></div>
+            <div class="pc-resource-note">
+              Scans: EC2 · S3 · RDS · EBS · ALB · VPC · DynamoDB · ASG · EKS · ECR
+            </div>
+          </div>
+          <div class="pc-footer">
+            <label class="check-label">
+              <input type="checkbox" id="detect-send-email" checked>
+              Send alert email automatically on findings
+            </label>
+            <button class="btn btn-run btn-detect" id="btn-detect" onclick="runPolicy('detect')">▶ Run Detect</button>
+          </div>
+        </div>
+
+        <!-- 02 Mark -->
+        <div class="policy-card">
+          <div class="pc-header pc-mark">
+            <div class="pc-num">02</div>
+            <span class="pc-badge">MARK</span>
+          </div>
+          <div class="pc-body">
+            <div class="pc-title">Mark Non-Compliant</div>
+            <div class="pc-desc">
+              Writes <code>compliance-status: NON_COMPLIANT</code> and
+              <code>compliance-reason: &lt;tag&gt;-absent</code> directly
+              onto each non-compliant resource in AWS. Self-heals once correct tags are applied.
+            </div>
+            <div class="pc-tag-row" id="mark-tag-preview"></div>
+            <div class="pc-resource-note">Tags written: <code>compliance-status</code> · <code>compliance-reason</code></div>
+          </div>
+          <div class="pc-footer">
+            <button class="btn btn-run btn-mark" id="btn-mark" onclick="runPolicy('mark')">▶ Run Mark</button>
+          </div>
+        </div>
+
+        <!-- 03 Auto-Tag -->
+        <div class="policy-card">
+          <div class="pc-header pc-autotag">
+            <div class="pc-num">03</div>
+            <span class="pc-badge">AUTO-TAG</span>
+          </div>
+          <div class="pc-body">
+            <div class="pc-title">Auto-Tag Resources</div>
+            <div class="pc-desc">
+              Applies your configured default tag values to resources
+              that are still missing required tags.
+              Default values are set in <strong>Settings → Tag Policy</strong>.
+            </div>
+            <div class="pc-tag-row" id="autotag-tag-preview"></div>
+            <div class="pc-defaults-row" id="autotag-defaults"></div>
+          </div>
+          <div class="pc-footer">
+            <button class="btn btn-run btn-autotag" id="btn-autotag" onclick="runPolicy('autotag')">▶ Run Auto-Tag</button>
+          </div>
+        </div>
+
+        <!-- 04 Clear -->
+        <div class="policy-card">
+          <div class="pc-header pc-clear">
+            <div class="pc-num">04</div>
+            <span class="pc-badge">CLEAR</span>
+          </div>
+          <div class="pc-body">
+            <div class="pc-title">Clear Compliance Tags</div>
+            <div class="pc-desc">
+              Removes <code>compliance-status</code> and
+              <code>compliance-reason</code> tags from resources that
+              now have all required tags present. Run after Auto-Tag
+              or after owners manually fix their tags.
+            </div>
+            <div class="pc-tag-row" id="clear-tag-preview"></div>
+            <div class="pc-resource-note">Only touches resources marked <code>NON_COMPLIANT</code> that are now compliant.</div>
+          </div>
+          <div class="pc-footer">
+            <button class="btn btn-run btn-clear" id="btn-clear" onclick="runPolicy('clear')">▶ Run Clear</button>
+          </div>
+        </div>
+
+      </div><!-- /policies-row -->
+
+      <!-- Inline results -->
+      <div class="card" id="inline-result-card" style="display:none;margin-top:20px">
+        <div class="card-header">
+          <div>
+            <div class="card-title" id="inline-result-title">Results</div>
+            <div class="card-subtitle" id="inline-result-meta"></div>
+          </div>
+          <button class="btn btn-sm btn-ghost"
+            onclick="document.getElementById('inline-result-card').style.display='none'">✕ Close</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Type</th><th>Resource Name</th><th>Resource ID</th>
+                <th>Region</th><th>Owner Tag</th><th>Missing Tags</th>
+              </tr>
+            </thead>
+            <tbody id="inline-result-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /policies-grid -->
+  </section>
+
+  <!-- ══ AUDIT TRAIL ══ -->
+  <section class="page-section" id="section-audit">
+    <div class="section-header">
+      <h2>Audit Trail</h2>
+      <p>Full history of every resource touched by TagSense — what changed, when, and by which policy.</p>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Audit Events</div>
+          <div class="card-subtitle">Select account and click Load</div>
+        </div>
+        <div class="audit-filter-row">
+          <select id="audit-account-filter">
+            <option value="">All Accounts</option>
+            {% for acc in accounts %}
+            <option value="{{ acc.account_id }}">{{ acc.name }}</option>
+            {% endfor %}
+          </select>
+          <select id="audit-action-filter" onchange="filterAuditTable()">
+            <option value="">All Actions</option>
+            <option value="detected">Detected</option>
+            <option value="marked">Marked</option>
+            <option value="auto-tagged">Auto-Tagged</option>
+            <option value="cleared">Cleared</option>
+          </select>
+          <button class="btn btn-sm btn-primary" onclick="loadAudit()">Load</button>
+          <button class="btn btn-sm btn-ghost" onclick="exportCSV()">↓ Export CSV</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Time (IST)</th><th>Account</th><th>Action</th><th>Type</th>
+              <th>Resource</th><th>Region</th><th>Missing Tags</th><th>Tags Applied</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody">
+            <tr><td colspan="8" class="empty-state">Select an account and click Load.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ ACCOUNTS ══ -->
+  <section class="page-section" id="section-accounts">
+    <div class="section-header">
+      <h2>AWS Accounts</h2>
+      <p>Register AWS accounts. Use cross-account IAM roles for multi-account scanning.</p>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">Add / Update Account</div></div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Account Name <span class="req">*</span></label>
+          <input type="text" id="f-acc-name" placeholder="e.g. Production, Dev">
+        </div>
+        <div class="form-group">
+          <label>Account ID <span class="req">*</span></label>
+          <input type="text" id="f-acc-id" placeholder="123456789012" maxlength="12">
+          <div class="form-hint">12-digit AWS account number</div>
+        </div>
+        <div class="form-group">
+          <label>Account Type <span class="req">*</span></label>
+          <select id="f-acc-type" onchange="onAccountTypeChange()">
+            <option value="same">Same Account as Root Account</option>
+            <option value="different">Different Account (ARN Required)</option>
+          </select>
+          <div class="form-hint">Choose if this is the root/management account or a separate account</div>
+        </div>
+        <div class="form-group" id="arn-field-group" style="display:none">
+          <label>Cross-Account Role ARN <span class="req">*</span></label>
+          <input type="text" id="f-acc-role" placeholder="arn:aws:iam::123456789012:role/TagSenseRole">
+          <div class="form-hint">ARN of the cross-account IAM role to assume</div>
+        </div>
+        <div class="form-group">
+          <label>Scan Region</label>
+          <select id="f-acc-region">
+            <option value="all">🌐 All Regions (scan everything)</option>
+            <option value="us-east-1">us-east-1 (N. Virginia)</option>
+            <option value="us-east-2">us-east-2 (Ohio)</option>
+            <option value="us-west-1">us-west-1 (N. California)</option>
+            <option value="us-west-2">us-west-2 (Oregon)</option>
+            <option value="ca-central-1">ca-central-1 (Canada)</option>
+            <option value="eu-west-1">eu-west-1 (Ireland)</option>
+            <option value="eu-west-2">eu-west-2 (London)</option>
+            <option value="eu-west-3">eu-west-3 (Paris)</option>
+            <option value="eu-central-1">eu-central-1 (Frankfurt)</option>
+            <option value="eu-north-1">eu-north-1 (Stockholm)</option>
+            <option value="ap-south-1">ap-south-1 (Mumbai)</option>
+            <option value="ap-southeast-1">ap-southeast-1 (Singapore)</option>
+            <option value="ap-southeast-2">ap-southeast-2 (Sydney)</option>
+            <option value="ap-northeast-1">ap-northeast-1 (Tokyo)</option>
+            <option value="ap-northeast-2">ap-northeast-2 (Seoul)</option>
+            <option value="sa-east-1">sa-east-1 (São Paulo)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Alert Email (overrides global)</label>
+          <input type="email" id="f-acc-email" placeholder="team@company.com">
+          <div class="form-hint">Compliance alerts for this account go here</div>
+        </div>
+        <div class="form-actions-full">
+          <button class="btn btn-primary" onclick="saveAccount()">Save Account</button>
+          <button class="btn btn-ghost" onclick="clearAccountForm()">Clear</button>
+        </div>
+      </div>
+      <div id="account-form-msg" class="form-msg" style="display:none"></div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-header">
+        <div class="card-title">Registered Accounts</div>
+        <button class="btn btn-sm btn-ghost" onclick="loadAccountsTable()">↻ Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Name</th><th>Account ID</th><th>Scan Region</th>
+              <th>Role ARN</th><th>Alert Email</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="accounts-tbody">
+            {% for acc in accounts %}
+            <tr>
+              <td><strong>{{ acc.name }}</strong></td>
+              <td class="mono">{{ acc.account_id }}</td>
+              <td>
+                <div class="region-inline">
+                  <select id="region-{{ acc.account_id }}" class="region-select">
+                    <option value="all" {% if acc.region == 'all' %}selected{% endif %}>All Regions</option>
+                    <option value="us-east-1" {% if acc.region == 'us-east-1' %}selected{% endif %}>us-east-1</option>
+                    <option value="us-east-2" {% if acc.region == 'us-east-2' %}selected{% endif %}>us-east-2</option>
+                    <option value="us-west-1" {% if acc.region == 'us-west-1' %}selected{% endif %}>us-west-1</option>
+                    <option value="us-west-2" {% if acc.region == 'us-west-2' %}selected{% endif %}>us-west-2</option>
+                    <option value="ca-central-1" {% if acc.region == 'ca-central-1' %}selected{% endif %}>ca-central-1</option>
+                    <option value="eu-west-1" {% if acc.region == 'eu-west-1' %}selected{% endif %}>eu-west-1</option>
+                    <option value="eu-west-2" {% if acc.region == 'eu-west-2' %}selected{% endif %}>eu-west-2</option>
+                    <option value="eu-west-3" {% if acc.region == 'eu-west-3' %}selected{% endif %}>eu-west-3</option>
+                    <option value="eu-central-1" {% if acc.region == 'eu-central-1' %}selected{% endif %}>eu-central-1</option>
+                    <option value="eu-north-1" {% if acc.region == 'eu-north-1' %}selected{% endif %}>eu-north-1</option>
+                    <option value="ap-south-1" {% if acc.region == 'ap-south-1' %}selected{% endif %}>ap-south-1</option>
+                    <option value="ap-southeast-1" {% if acc.region == 'ap-southeast-1' %}selected{% endif %}>ap-southeast-1</option>
+                    <option value="ap-southeast-2" {% if acc.region == 'ap-southeast-2' %}selected{% endif %}>ap-southeast-2</option>
+                    <option value="ap-northeast-1" {% if acc.region == 'ap-northeast-1' %}selected{% endif %}>ap-northeast-1</option>
+                    <option value="ap-northeast-2" {% if acc.region == 'ap-northeast-2' %}selected{% endif %}>ap-northeast-2</option>
+                    <option value="sa-east-1" {% if acc.region == 'sa-east-1' %}selected{% endif %}>sa-east-1</option>
+                  </select>
+                  <button class="btn-region-save" onclick="updateAccountRegion('{{ acc.account_id }}')">Save</button>
+                </div>
+              </td>
+              <td class="mono small-text">{{ acc.role_arn or '(default creds)' }}</td>
+              <td class="mono small-text">{{ acc.alert_email or '—' }}</td>
+              <td class="row-actions">
+                <button class="btn btn-xs btn-ghost" onclick="validateAccount('{{ acc.account_id }}')">Validate</button>
+                <button class="btn btn-xs btn-danger" onclick="deleteAccount('{{ acc.account_id }}')">Remove</button>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="empty-state">No accounts added yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- IAM Policy Reference -->
+    <div class="card" style="margin-top:20px">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Required IAM Role Setup</div>
+          <div class="card-subtitle">Create this role in each target AWS account and paste its ARN above</div>
+        </div>
+      </div>
+
+      <div class="policy-info-grid">
+
+        <div class="policy-info-block">
+          <div class="policy-info-label">
+            <span class="policy-info-badge">Permissions Policy</span>
+            <span class="policy-info-hint">Attach to the cross-account IAM role</span>
+          </div>
+          <pre class="policy-json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "TagSenseTagCompliance",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:DescribeVolumes",
+        "ec2:DescribeVpcs",
+        "ec2:CreateTags",
+        "s3:ListAllMyBuckets",
+        "s3:GetBucketTagging",
+        "s3:PutBucketTagging",
+        "rds:DescribeDBInstances",
+        "rds:ListTagsForResource",
+        "rds:AddTagsToResource",
+        "elasticloadbalancing:DescribeLoadBalancers",
+        "elasticloadbalancing:DescribeTags",
+        "elasticloadbalancing:AddTags",
+        "dynamodb:ListTables",
+        "dynamodb:DescribeTable",
+        "dynamodb:ListTagsOfResource",
+        "dynamodb:TagResource",
+        "autoscaling:DescribeAutoScalingGroups",
+        "autoscaling:CreateOrUpdateTags",
+        "eks:ListClusters",
+        "eks:DescribeCluster",
+        "eks:TagResource",
+        "ecr:DescribeRepositories",
+        "ecr:ListTagsForResource",
+        "ecr:TagResource",
+        "sts:GetCallerIdentity",
+        "tag:GetResources",
+        "tag:TagResources"
+      ],
+      "Resource": "*"
+    }
+  ]
+}</code></pre>
+          <button class="btn btn-xs btn-ghost" onclick="copyPolicy('permissions-policy')">Copy</button>
+          <span id="permissions-policy-copied" class="copy-confirm" style="display:none">Copied!</span>
+          <textarea id="permissions-policy" style="display:none">{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "TagSenseTagCompliance",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:DescribeVolumes",
+        "ec2:DescribeVpcs",
+        "ec2:CreateTags",
+        "s3:ListAllMyBuckets",
+        "s3:GetBucketTagging",
+        "s3:PutBucketTagging",
+        "rds:DescribeDBInstances",
+        "rds:ListTagsForResource",
+        "rds:AddTagsToResource",
+        "elasticloadbalancing:DescribeLoadBalancers",
+        "elasticloadbalancing:DescribeTags",
+        "elasticloadbalancing:AddTags",
+        "dynamodb:ListTables",
+        "dynamodb:DescribeTable",
+        "dynamodb:ListTagsOfResource",
+        "dynamodb:TagResource",
+        "autoscaling:DescribeAutoScalingGroups",
+        "autoscaling:CreateOrUpdateTags",
+        "eks:ListClusters",
+        "eks:DescribeCluster",
+        "eks:TagResource",
+        "ecr:DescribeRepositories",
+        "ecr:ListTagsForResource",
+        "ecr:TagResource",
+        "sts:GetCallerIdentity",
+        "tag:GetResources",
+        "tag:TagResources"
+      ],
+      "Resource": "*"
+    }
+  ]
+}</textarea>
+        </div>
+
+        <div class="policy-info-block">
+          <div class="policy-info-label">
+            <span class="policy-info-badge policy-info-badge-trust">Trust Policy</span>
+            <span class="policy-info-hint">Replace &lt;TAGSENSE_ACCOUNT_ID&gt; with the AWS account ID where TagSense is running</span>
+          </div>
+          <pre class="policy-json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::&lt;TAGSENSE_ACCOUNT_ID&gt;:root"
+      },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}</code></pre>
+          <button class="btn btn-xs btn-ghost" onclick="copyPolicy('trust-policy')">Copy</button>
+          <span id="trust-policy-copied" class="copy-confirm" style="display:none">Copied!</span>
+          <textarea id="trust-policy" style="display:none">{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::<TAGSENSE_ACCOUNT_ID>:root"
+      },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}</textarea>
+        </div>
+
+      </div>
+
+      <div class="card-note" style="margin-top:16px">
+        <strong>Setup steps:</strong>
+        1. In the <em>target</em> AWS account, create an IAM role (e.g. <code>TagSenseRole</code>).
+        2. Attach the Permissions Policy above to the role.
+        3. Set the Trust Policy above so TagSense can assume the role (replace <code>&lt;TAGSENSE_ACCOUNT_ID&gt;</code>).
+        4. Copy the role's ARN and paste it into the <em>Cross-Account Role ARN</em> field above.
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ TAG POLICY ══ -->
+  <section class="page-section" id="section-tags">
+    <div class="section-header">
+      <h2>Tag Policy</h2>
+      <p>Define required tags and the default values Auto-Tag applies when a tag is missing.</p>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Add Required Tag</div>
+        <div class="card-subtitle">Policies regenerate dynamically from this list</div>
+      </div>
+      <div class="tag-form-row">
+        <div class="form-group">
+          <label>Tag Key <span class="req">*</span></label>
+          <input type="text" id="f-tag-key" placeholder="e.g. Owner, Environment, CostCenter">
+        </div>
+        <div class="form-group">
+          <label>Default Auto-Tag Value</label>
+          <input type="text" id="f-tag-val" placeholder="e.g. unassigned, prod">
+        </div>
+        <div class="form-group" style="flex:0 0 auto; align-self:flex-end">
+          <button class="btn btn-primary" onclick="saveTag()">Add Tag</button>
+        </div>
+      </div>
+      <div class="tag-form-hint">Default value is applied by Policy 3 when the tag is absent on a resource</div>
+      <div id="tag-form-msg" class="form-msg" style="display:none"></div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-header"><div class="card-title">Required Tags</div></div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Tag Key</th><th>Default Auto-Tag Value</th><th>Used In</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="tags-tbody">
+            {% for tag in tag_policy %}
+            <tr>
+              <td><code class="tag-code">{{ tag.tag_key }}</code></td>
+              <td class="mono">{{ tag.default_value or '(empty)' }}</td>
+              <td>
+                <span class="policy-badge policy-detect">detect</span>
+                <span class="policy-badge policy-mark">mark</span>
+                <span class="policy-badge policy-autotag">autotag</span>
+                <span class="policy-badge policy-clear">clear</span>
+              </td>
+              <td>
+                <button class="btn btn-xs btn-danger" onclick="deleteTag('{{ tag.tag_key }}')">Remove</button>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty-state">No required tags yet. Add your first tag above.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ NOTIFICATIONS ══ -->
+  <section class="page-section" id="section-notifications">
+    <div class="section-header">
+      <h2>Notifications</h2>
+      <p>Email alert configuration and manual dispatch.</p>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">SMTP Configuration</div>
+        <div class="card-subtitle">Edit <code>backend/config.py</code> to change these values</div>
+      </div>
+      <div class="config-table">
+        <div class="config-row"><div class="config-key">SMTP_HOST</div><div class="config-val">smtp.gmail.com <span class="config-hint">or smtp.office365.com</span></div></div>
+        <div class="config-row"><div class="config-key">SMTP_PORT</div><div class="config-val">587 (STARTTLS)</div></div>
+        <div class="config-row"><div class="config-key">SMTP_USER</div><div class="config-val">your-email@domain.com</div></div>
+        <div class="config-row"><div class="config-key">SMTP_PASSWORD</div><div class="config-val">App password (not your real password)</div></div>
+        <div class="config-row"><div class="config-key">ALERT_TO</div><div class="config-val">recipient@domain.com <span class="config-hint">overridable per account</span></div></div>
+      </div>
+      <div class="card-note">
+        For Gmail: use a Gmail App Password (Google Account → Security → App passwords).<br>
+        For Outlook: use <code>smtp.office365.com</code> with an Office App Password if MFA is on.
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-header">
+        <div class="card-title">Send Manual Alert</div>
+        <div class="card-subtitle">Sends a compliance report for all detected/marked events</div>
+      </div>
+      <div class="tag-form-row">
+        <div class="form-group">
+          <label>Account</label>
+          <select id="notif-account-sel">
+            <option value="">— Select account —</option>
+            {% for acc in accounts %}
+            <option value="{{ acc.account_id }}">{{ acc.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Override Recipient Email</label>
+          <input type="email" id="notif-recipient" placeholder="Leave empty for account default">
+        </div>
+        <div class="form-group form-actions">
+          <button class="btn btn-primary" onclick="sendManualAlert()">Send Alert</button>
+        </div>
+      </div>
+      <div id="notif-msg" class="form-msg" style="display:none"></div>
+    </div>
+  </section>
+
+</div><!-- /main-wrap -->
+
+<div id="toast-container"></div>
+<script>window.API_BASE = '{{ request.script_root }}';</script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
